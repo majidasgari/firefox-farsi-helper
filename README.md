@@ -7,7 +7,7 @@
 
 1. `about:debugging#/runtime/this-firefox` را باز کن.
 2. **Load Temporary Add-on…** را بزن.
-3. فایل `dist/farsi-helper-1.0.0.xpi` را انتخاب کن (یا `extension/manifest.json` را).
+3. فایل `dist/farsi-helper-<ver>.xpi` را انتخاب کن (یا `extension/manifest.json` را).
 
 ## ب) نصب دائمی (روش این ریپو)
 
@@ -17,6 +17,8 @@
 ```bash
 # ۱) کلیدهای API از https://addons.mozilla.org/developers/addon/api/key/
 #    خط ۱ = JWT issuer ، خط ۲ = JWT secret
+#    نسخهٔ این افزونه در گنجینه به‌صورت متن ساده نگه داشته می‌شود:
+#    «/رمزها/ابزار و خدمات آنلاین/Mozilla/AMO API — firefox-farsi-helper.md»
 printf '%s\n%s\n' "<JWT_ISSUER>" "<JWT_SECRET>" > .amo-keys && chmod 600 .amo-keys
 
 # ۲) (اختیاری) فقط لینت/اعتبارسنجی بدون ساخت نسخه
