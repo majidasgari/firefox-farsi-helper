@@ -327,6 +327,29 @@ function buildFontCss(url, familyName) {
         '}'
       ]
     : [];
+  /* Google Sans ships with the add-on too (OFL, arabic + latin subsets), so picking
+   * it works on a machine that has never had the font installed. */
+  const dir = url ? url.replace(/[^/]*$/, '') : '';
+  const google = url
+    ? [
+        '@font-face {',
+        "  font-family: 'Google Sans';",
+        `  src: url("${dir}GoogleSans-arabic.woff2") format('woff2');`,
+        '  font-weight: 400 700;',
+        '  font-style: normal;',
+        '  font-display: swap;',
+        '  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF,',
+        '                 U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFC;',
+        '}',
+        '@font-face {',
+        "  font-family: 'Google Sans';",
+        `  src: url("${dir}GoogleSans-latin.woff2") format('woff2');`,
+        '  font-weight: 400 700;',
+        '  font-style: normal;',
+        '  font-display: swap;',
+        '}'
+      ]
+    : [];
   const vazir = url ? "'Vazirmatn FH', Vazirmatn" : 'Vazirmatn';
   /* The chosen system font goes first, Vazirmatn stays behind it so missing
    * glyphs still fall back to a font that is actually shipped. */
@@ -335,6 +358,7 @@ function buildFontCss(url, familyName) {
 
   return [
     ...face,
+    ...google,
     'html[data-fh-font="1"],',
     'html[data-fh-font="1"] body,',
     'html[data-fh-font="1"] body :not(pre):not(code):not(kbd):not(samp):not(tt):not(svg):not(svg *):not(math):not(.fa):not(.fas):not(.far):not(.fab):not(.fad):not([class*="fa-"]):not([class*="-icon"]):not([class*="icon-"]):not([class*="iconfont"]):not([class*="material-icons"]):not([class*="material-symbols"]):not([class*="glyphicon"]):not([class*="mdi"]):not([class*="codicon"]):not([class*="monaco"]):not([class*="CodeMirror"]):not([class*="cm-"]):not([class*="octicon"]):not([class*="bi-"]) {',

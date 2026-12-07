@@ -245,6 +245,14 @@ console.log('\n10) system font choice')
 {
   const { window, document } = boot({ html: PAGE })
   const core = window.FarsiHelperCore
+  core.applyAll(document, { enabled: true, font: true, family: 'Google Sans' })
+  const css = document.getElementById('fh-font-css').textContent
+  ok('bundled Google Sans ships both subsets', /GoogleSans-arabic\.woff2/.test(css) && /GoogleSans-latin\.woff2/.test(css))
+  ok('chosen family leads the stack', /font-family: 'Google Sans', 'Vazirmatn FH'/.test(css))
+}
+{
+  const { window, document } = boot({ html: PAGE })
+  const core = window.FarsiHelperCore
   core.applyAll(document, { enabled: true, font: true, family: "x'; } body{display:none}" })
   const line = document
     .getElementById('fh-font-css')

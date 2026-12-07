@@ -29,16 +29,58 @@ function previewStack(name) {
   return (clean ? `'${clean}', ` : '') + "'Vazirmatn FH', Vazirmatn, sans-serif";
 }
 
+/**
+ * Three outcomes, measured instead of guessed: a canvas wider than both fallbacks in
+ * Latin means the name resolved; wider in Persian too means the font really carries
+ * Persian glyphs. Without this the only symptom of a wrong name is "nothing changed".
+ */
+function fontVerdict(name) {
+  const clean = String(name || '').replace(/['"\\{};<>]/g, '').trim();
+  if (!clean) {
+    return { state: '', text: '' };
+  }
+  const ctx = document.createElement('canvas').getContext('2d');
+  const width = (font, text) => {
+    ctx.font = font;
+    return ctx.measureText(text).width;
+  };
+  /* Compare against the *same* base family, never a generic one: `monospace` and
+   * `sans-serif` fall back to different Persian fonts themselves, which would look
+   * like the name matched when it did not. */
+  const differs = (text) => width(`16px '${clean}'`, text) !== width('16px sans-serif', text);
+  const latin = differs('WWWWmmmm 1234');
+  const persian = differs('فونت فارسی ۱۲۳');
+
+  if (!latin) {
+    return { state: 'warn', text: 'این نام روی سیستم پیدا نشد — نام دقیق فونت را از تنظیمات فونت بردار.' };
+  }
+  if (!persian) {
+    return { state: 'warn', text: 'نصب است، ولی حروف فارسی ندارد؛ متن فارسی روی وزیرمتن می‌ماند.' };
+  }
+  return { state: 'ok', text: 'فونت فارسی دارد و روی صفحه اعمال می‌شود.' };
+}
+
 /* The sample needs the bundled font; the popup is not a page the content script styles. */
 function loadBundledFont() {
+  let dir = 'fonts/';
   try {
-    const url = api.runtime.getURL('fonts/Vazirmatn.woff2');
-    const style = document.createElement('style');
-    style.textContent = `@font-face{font-family:'Vazirmatn FH';src:url('${url}') format('woff2');font-weight:100 900;font-display:swap}`;
-    document.head.appendChild(style);
+    dir = api.runtime.getURL('fonts/');
   } catch (error) {
-    /* no runtime (harness) — the sample still shows the fallback */
+    /* no runtime (harness): relative paths still let the sample try */
   }
+  const style = document.createElement('style');
+  style.textContent = [
+    `@font-face{font-family:'Vazirmatn FH';src:url('${dir}Vazirmatn.woff2') format('woff2');font-weight:100 900;font-display:swap}`,
+    `@font-face{font-family:'Google Sans';src:url('${dir}GoogleSans-arabic.woff2') format('woff2');font-weight:400 700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08E3-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}`,
+    `@font-face{font-family:'Google Sans';src:url('${dir}GoogleSans-latin.woff2') format('woff2');font-weight:400 700;font-display:swap}`
+  ].join('');
+  document.head.appendChild(style);
+
+  /* Measure only after the faces exist, or the verdict reports a font that is
+     sitting right there as "not found". */
+  const load = (font) =>
+    document.fonts && document.fonts.load ? document.fonts.load(font).catch(() => {}) : Promise.resolve();
+  return Promise.all([load("16px 'Vazirmatn FH'"), load("16px 'Google Sans'")]);
 }
 
 function normalizeState(raw) {
@@ -139,6 +181,9 @@ function render() {
   }
   fontInput.disabled = !resolved.enabled;
   el('font-preview').style.fontFamily = previewStack(state.fontFamily);
+  const verdict = fontVerdict(state.fontFamily);
+  el('font-verdict').textContent = verdict.text;
+  el('font-verdict').dataset.state = verdict.state;
 
   for (const id of ['opt-font', 'opt-rtl', 'opt-fields', 'opt-text']) {
     el(id).disabled = !resolved.enabled;
@@ -238,7 +283,7 @@ async function init() {
   }
 
   state = await readState();
-  loadBundledFont();
+  await loadBundledFont();
   render();
   wireEvents();
 }

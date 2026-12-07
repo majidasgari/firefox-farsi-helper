@@ -113,6 +113,21 @@ input[type='radio'] {
 
 /* Live sample: it uses exactly the stack the page will get, so a font that has no
    Persian glyphs shows up here as "still the fallback" instead of as a silent miss. */
+.font-verdict {
+  margin-inline-start: 23px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.font-verdict[data-state='ok'] {
+  color: var(--accent);
+}
+
+.font-verdict[data-state='warn'] {
+  color: #b45309;
+}
+
 .font-preview {
   margin-inline-start: 23px;
   padding: 5px 8px;
