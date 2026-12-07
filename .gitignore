@@ -1,0 +1,6 @@
+# never commit the AMO API credentials or build output
+.amo-keys
+dist/
+node_modules/
+__pycache__/
+*.pyc

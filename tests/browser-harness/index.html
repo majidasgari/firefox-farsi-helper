@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Farsi Helper — browser harness</title>
+<!-- Real-browser check of the REAL extension code (Chromium is close enough to
+     Gecko for CSS/direction/font-family semantics; jsdom cannot resolve those).
+     Serve the project root over http and open /tests/browser-harness/index.html -->
+<script>
+  // Minimal stand-in for the WebExtension API surface content.js touches.
+  window.FH_STATE = {
+    mode: 'per-site',
+    defaults: { font: true, rtl: true, fields: true, text: true },
+    sites: { '127.0.0.1': { enabled: true, font: true, rtl: true, fields: true, text: true } }
+  }
+  window.browser = {
+    storage: {
+      local: { get: async () => window.FH_STATE, set: async () => {} },
+      onChanged: { addListener: () => {} }
+    },
+    runtime: { getURL: p => '/extension/' + p, onMessage: { addListener: () => {} } },
+    tabs: { sendMessage: async () => {}, query: async () => [] }
+  }
+</script>
+<link rel="stylesheet" href="/extension/content/content.css">
+<style>
+  /* stand-in for a site's own icon-font + monospace rules, to prove the
+     exclusions in the injected font CSS actually win */
+  .fa { font-family: "Font Awesome 6 Free"; font-size: 20px; }
+  .material-icons { font-family: "Material Icons"; font-size: 20px; }
+  .codicon { font-family: codicon; font-size: 20px; }
+  pre, code { font-family: "Some Site Mono", monospace; }
+  .site-font { font-family: "Some Site Font", serif; }
+</style>
+</head>
+<body>
+  <p id="fa">سلام دنیا، این یک پاراگراف فارسی است.</p>
+  <p id="trap">۳. namespace اش خالیه. هیچ الیاسی ندارد.</p>
+  <p id="en" class="site-font">hello world — this stays latin and left aligned</p>
+  <h2 id="h-fa">تیتر فارسی برای آزمایش</h2>
+  <ul>
+    <li id="li-fa">آیتم فارسی در لیست</li>
+    <li id="li-en">english list item</li>
+  </ul>
+  <table>
+    <tr><td id="td-fa">نام محصول</td><td id="td-en">12:30</td></tr>
+  </table>
+  <pre id="pre-fa">git commit -m "پیام فارسی داخل کد"</pre>
+  <p id="mix">متن فارسی با <code id="inline-code">inline_code()</code> داخلش</p>
+  <p id="zwnj">&#8204;</p>
+  <p id="icon-line"><i id="icon-fa" class="fa">&#xf007;</i> <span id="icon-label">سلام</span></p>
+  <i id="icon-md" class="material-icons">home</i>
+  <input id="in-fa" type="text" value="متن فارسی">
+  <input id="in-en" type="text" value="english value">
+  <textarea id="ta-fa">متن فارسی در تکست‌اریا</textarea>
+  <div id="editable" contenteditable="true">محتوای قابل ویرایش فارسی</div>
+  <p id="already" style="direction: rtl; text-align: right">این از قبل راست‌چین بوده است</p>
+
+  <!-- DeepSeek-chat shape (reported case): the wrapper must stay alone, the inner
+       div and the bare span must flip. -->
+  <div class="ds-collapsible-text" id="wrap-outer" style="max-height:192px">
+    <div id="wrap-inner"><span id="wrap-span">آیا صفحه نمایش lenovo thinkbook 16 g6 irl لمسی هست؟</span></div>
+  </div>
+  <div id="leaf-div">پرسش فارسی داخل یک leaf div</div>
+  <div id="leaf-code">متن <code id="leaf-code-el">foo(a, b)</code> در برگ</div>
+  <div id="blocky-div"><p>متن فارسی</p><span>english</span></div>
+  <span id="en-span">english span stays alone</span>
+  <a id="fa-link" href="#">پیوند فارسی</a>
+
+  <script src="/extension/content/content.js"></script>
+  <script>
+    // Give the script's rAF pass time to settle, then publish a report the
+    // automation reads out of the DOM.
+    window.FH_REPORT = 'pending'
+    const probe = async () => {
+      const timeout = new Promise(resolve => setTimeout(resolve, 3000))
+      await Promise.race([document.fonts.ready, timeout])
+      await Promise.race([
+        new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))),
+        timeout
+      ])
+      const cs = id => getComputedStyle(document.getElementById(id))
+      const A = {
+        block: 'data-fh-rtl-block', cell: 'data-fh-rtl-cell',
+        field: 'data-fh-rtl-field', root: 'data-fh-font'
+      }
+      const marked = id => document.getElementById(id).hasAttribute(A.block)
+      const has = (id, attr) => document.getElementById(id).hasAttribute(attr)
+      const report = {
+        coreLoaded: typeof window.FarsiHelperCore === 'object',
+        fontLoaded: document.fonts.check('16px "Vazirmatn FH"'),
+        htmlMarker: document.documentElement.hasAttribute(A.root),
+        fontStyleCount: document.querySelectorAll('#fh-font-css').length,
+        fa: { dir: cs('fa').direction, align: cs('fa').textAlign, font: cs('fa').fontFamily, marked: marked('fa') },
+        trap: { dir: cs('trap').direction, mark: marked('trap') },
+        en: { dir: cs('en').direction, align: cs('en').textAlign, font: cs('en').fontFamily, marked: marked('en') },
+        heading: { dir: cs('h-fa').direction, mark: marked('h-fa') },
+        li: { fa: marked('li-fa'), en: marked('li-en') },
+        td: { faDir: cs('td-fa').direction, faMark: document.getElementById('td-fa').hasAttribute(A.cell),
+              enDir: cs('td-en').direction, enMark: document.getElementById('td-en').hasAttribute(A.cell) },
+        pre: { dir: cs('pre-fa').direction, font: cs('pre-fa').fontFamily, marked: marked('pre-fa') },
+        inlineCode: { font: cs('inline-code').fontFamily, dir: cs('inline-code').direction },
+        zwnj: { marked: marked('zwnj') },
+        icons: { fa: cs('icon-fa').fontFamily, md: cs('icon-md').fontFamily, iconLineDir: cs('icon-line').direction },
+        fields: {
+          fa: { dir: cs('in-fa').direction, mark: document.getElementById('in-fa').hasAttribute(A.field) },
+          en: { dir: cs('in-en').direction, mark: document.getElementById('in-en').hasAttribute(A.field) },
+          ta: { dir: cs('ta-fa').direction, mark: document.getElementById('ta-fa').hasAttribute(A.field) },
+          editable: { dir: cs('editable').direction, mark: document.getElementById('editable').hasAttribute(A.field) }
+        },
+        already: { dir: cs('already').direction, marked: marked('already') },
+        leaf: {
+          outerMarked: has('wrap-outer', 'data-fh-rtl-text'),
+          innerMarked: has('wrap-inner', 'data-fh-rtl-text'),
+          innerDir: cs('wrap-inner').direction,
+          innerAlign: cs('wrap-inner').textAlign,
+          spanMarked: has('wrap-span', 'data-fh-rtl-text'),
+          spanDir: cs('wrap-span').direction,
+          spanFont: cs('wrap-span').fontFamily,
+          leafDivMarked: has('leaf-div', 'data-fh-rtl-text'),
+          leafDivDir: cs('leaf-div').direction,
+          leafDivAlign: cs('leaf-div').textAlign,
+          blockyDivMarked: has('blocky-div', 'data-fh-rtl-text'),
+          enSpanMarked: has('en-span', 'data-fh-rtl-text'),
+          enSpanDir: cs('en-span').direction,
+          faLinkMarked: has('fa-link', 'data-fh-rtl-text'),
+          faLinkDir: cs('fa-link').direction,
+          leafCodeMarked: has('leaf-code', 'data-fh-rtl-text'),
+          leafCodeElDir: cs('leaf-code-el').direction,
+          leafCodeElFont: cs('leaf-code-el').fontFamily
+        }
+      }
+      window.FH_REPORT = JSON.stringify(report)
+      return window.FH_REPORT
+    }
+    const publish = text => {
+      const sink = document.createElement('pre')
+      sink.id = 'fh-report'
+      sink.textContent = text
+      sink.style.display = 'none'
+      document.body.appendChild(sink)
+      document.title = 'FH_DONE'
+    }
+    probe()
+      .then(publish)
+      .catch(error => publish(`PROBE_ERROR: ${error && error.message ? error.message : error}`))
+  </script>
+</body>
+</html>

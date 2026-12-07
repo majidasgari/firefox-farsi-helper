@@ -1,0 +1,222 @@
+/**
+ * فارسی‌ساز — popup UI.
+ *
+ * Reads `fh-state` + the active tab's hostname, renders the controls, and on
+ * every change writes the state and asks the tab's content script to re-apply
+ * immediately (no reload). Uses `browser` with a `chrome` fallback.
+ */
+
+const api = globalThis.browser ?? globalThis.chrome;
+
+const STATE_KEY = 'fh-state';
+const DEFAULT_DEFAULTS = { font: true, rtl: true, fields: true, text: true };
+
+let host = null;
+let state = null;
+let tabId = null;
+
+function el(id) {
+  return document.getElementById(id);
+}
+
+function normalizeState(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return { mode: 'per-site', fontFamily: '', defaults: { ...DEFAULT_DEFAULTS }, sites: {} };
+  }
+
+  const defaults = raw.defaults && typeof raw.defaults === 'object' ? raw.defaults : {};
+  const sites = raw.sites && typeof raw.sites === 'object' ? raw.sites : {};
+
+  return {
+    mode: raw.mode === 'all' ? 'all' : 'per-site',
+    fontFamily: typeof raw.fontFamily === 'string' ? raw.fontFamily : '',
+    defaults: {
+      font: typeof defaults.font === 'boolean' ? defaults.font : DEFAULT_DEFAULTS.font,
+      rtl: typeof defaults.rtl === 'boolean' ? defaults.rtl : DEFAULT_DEFAULTS.rtl,
+      fields: typeof defaults.fields === 'boolean' ? defaults.fields : DEFAULT_DEFAULTS.fields,
+      text: typeof defaults.text === 'boolean' ? defaults.text : DEFAULT_DEFAULTS.text
+    },
+    sites
+  };
+}
+
+async function readState() {
+  const result = await api.storage.local.get(STATE_KEY);
+  let raw = result && result[STATE_KEY];
+
+  if (raw === undefined && result && (result.mode || result.defaults || result.sites)) {
+    raw = result;
+  }
+
+  return normalizeState(raw);
+}
+
+function resolveSettings(input, hostname) {
+  const safe = input && typeof input === 'object' ? input : null;
+  const defaults = safe && safe.defaults && typeof safe.defaults === 'object' ? safe.defaults : {};
+  const sites = safe && safe.sites && typeof safe.sites === 'object' ? safe.sites : {};
+  const entry = hostname && typeof hostname === 'string' ? sites[hostname] : null;
+  const entryObj = entry && typeof entry === 'object' ? entry : null;
+
+  const enabled = entryObj ? entryObj.enabled === true : safe ? safe.mode === 'all' : false;
+
+  const pick = key => {
+    if (entryObj && typeof entryObj[key] === 'boolean') {
+      return entryObj[key];
+    }
+    if (typeof defaults[key] === 'boolean') {
+      return defaults[key];
+    }
+    return DEFAULT_DEFAULTS[key];
+  };
+
+  return {
+    enabled: enabled === true,
+    font: pick('font'),
+    rtl: pick('rtl'),
+    fields: pick('fields'),
+    text: pick('text')
+  };
+}
+
+function ensureEntry() {
+  if (!host) {
+    return null;
+  }
+
+  const resolved = resolveSettings(state, host);
+
+  if (!state.sites[host] || typeof state.sites[host] !== 'object') {
+    state.sites[host] = {
+      enabled: resolved.enabled,
+      font: resolved.font,
+      rtl: resolved.rtl,
+      fields: resolved.fields,
+      text: resolved.text
+    };
+  }
+
+  return state.sites[host];
+}
+
+function render() {
+  const resolved = resolveSettings(state, host);
+
+  el('host').textContent = host || '—';
+  el('master').checked = resolved.enabled;
+  el('opt-font').checked = resolved.font;
+  el('opt-rtl').checked = resolved.rtl;
+  el('opt-fields').checked = resolved.fields;
+  el('opt-text').checked = resolved.text;
+
+  /* Only assign when it differs: re-assigning .value mid-typing moves the caret
+   * to the end, and render() runs on every keystroke. */
+  const fontInput = el('font-family');
+  if (fontInput.value !== state.fontFamily) {
+    fontInput.value = state.fontFamily;
+  }
+  fontInput.disabled = !resolved.enabled;
+
+  for (const id of ['opt-font', 'opt-rtl', 'opt-fields', 'opt-text']) {
+    el(id).disabled = !resolved.enabled;
+  }
+
+  el('subs').classList.toggle('disabled', !resolved.enabled);
+
+  const radio = document.querySelector(`input[name="mode"][value="${state.mode}"]`);
+  if (radio) {
+    radio.checked = true;
+  }
+}
+
+async function persist() {
+  await api.storage.local.set({ [STATE_KEY]: state });
+  render();
+  await refreshTab();
+}
+
+async function refreshTab() {
+  if (tabId == null) {
+    return;
+  }
+
+  try {
+    await api.tabs.sendMessage(tabId, { type: 'fh:refresh' });
+  } catch (error) {
+    /* no receiving end — ignore */
+  }
+}
+
+function wireEvents() {
+  el('master').addEventListener('change', async () => {
+    const entry = ensureEntry();
+    if (!entry) {
+      return;
+    }
+    entry.enabled = el('master').checked;
+    await persist();
+  });
+
+  for (const [id, key] of [
+    ['opt-font', 'font'],
+    ['opt-rtl', 'rtl'],
+    ['opt-fields', 'fields'],
+    ['opt-text', 'text']
+  ]) {
+    el(id).addEventListener('change', async () => {
+      const entry = ensureEntry();
+      if (!entry) {
+        return;
+      }
+      entry[key] = el(id).checked;
+      await persist();
+    });
+  }
+
+  el('font-family').addEventListener('input', async () => {
+    state.fontFamily = el('font-family').value;
+    await persist();
+  });
+
+  for (const radio of document.querySelectorAll('input[name="mode"]')) {
+    radio.addEventListener('change', async () => {
+      if (!radio.checked) {
+        return;
+      }
+      state.mode = radio.value === 'all' ? 'all' : 'per-site';
+      await persist();
+    });
+  }
+
+  el('reset').addEventListener('click', async () => {
+    if (host && state.sites[host]) {
+      delete state.sites[host];
+    }
+    await persist();
+  });
+}
+
+async function init() {
+  try {
+    const tabs = await api.tabs.query({ active: true, currentWindow: true });
+    const tab = tabs && tabs[0];
+
+    if (tab && tab.id != null) {
+      tabId = tab.id;
+      const url = tab.url || tab.pendingUrl || '';
+      try {
+        host = new URL(url).hostname || null;
+      } catch (error) {
+        host = null;
+      }
+    }
+  } catch (error) {
+    host = null;
+  }
+
+  state = await readState();
+  render();
+  wireEvents();
+}
+
+init();

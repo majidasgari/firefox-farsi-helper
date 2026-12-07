@@ -1,0 +1,92 @@
+<!doctype html>
+<html dir="rtl" lang="fa">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>فارسی‌ساز</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <div class="app-name">فارسی‌ساز</div>
+    <div class="host" id="host">—</div>
+  </header>
+
+  <main class="main">
+    <label class="master" for="master">
+      <input type="checkbox" id="master">
+      <span class="master-label">فعال روی این سایت</span>
+    </label>
+
+    <div class="subs" id="subs">
+      <label class="sub" for="opt-font">
+        <input type="checkbox" id="opt-font">
+        <span>اعمال فونت روی کل صفحه</span>
+      </label>
+      <div class="font-pick">
+        <input
+          type="text"
+          id="font-family"
+          list="font-choices"
+          dir="auto"
+          maxlength="64"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="فونت سیستمی — خالی = وزیرمتن">
+        <datalist id="font-choices">
+          <option value="IRANSans"></option>
+          <option value="IRANSansX"></option>
+          <option value="IRANYekan"></option>
+          <option value="Vazir"></option>
+          <option value="Sahel"></option>
+          <option value="Samim"></option>
+          <option value="Shabnam"></option>
+          <option value="Estedad"></option>
+          <option value="Yekan Bakh"></option>
+          <option value="B Nazanin"></option>
+          <option value="B Mitra"></option>
+          <option value="Tahoma"></option>
+          <option value="Segoe UI"></option>
+          <option value="Noto Sans Arabic"></option>
+          <option value="Noto Naskh Arabic"></option>
+          <option value="DejaVu Sans"></option>
+        </datalist>
+      </div>
+      <label class="sub" for="opt-rtl">
+        <input type="checkbox" id="opt-rtl">
+        <span>راست‌چین‌سازی متن فارسی</span>
+      </label>
+      <label class="sub" for="opt-fields">
+        <input type="checkbox" id="opt-fields">
+        <span>راست‌چین‌سازی فیلدهای متنی</span>
+      </label>
+      <label class="sub" for="opt-text">
+        <input type="checkbox" id="opt-text">
+        <span>راست‌چین‌سازی عناصر داخلی (span/div)</span>
+      </label>
+    </div>
+
+    <hr class="divider">
+
+    <fieldset class="mode" id="mode">
+      <legend>حالت</legend>
+      <label class="radio" for="mode-per-site">
+        <input type="radio" id="mode-per-site" name="mode" value="per-site">
+        <span>فقط سایت‌های انتخابی</span>
+      </label>
+      <label class="radio" for="mode-all">
+        <input type="radio" id="mode-all" name="mode" value="all">
+        <span>همهٔ سایت‌ها</span>
+      </label>
+    </fieldset>
+
+    <button type="button" id="reset" class="reset">بازنشانی این سایت</button>
+  </main>
+
+  <footer class="footer">
+    <div class="hint">میان‌بر: Alt+Shift+V</div>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
