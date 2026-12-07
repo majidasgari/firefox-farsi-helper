@@ -19,6 +19,28 @@ function el(id) {
   return document.getElementById(id);
 }
 
+/**
+ * The same family list the page gets: the chosen font first, Vazirmatn behind it.
+ * A name that has no Persian glyphs therefore renders as "nothing changed" right
+ * under the field, instead of silently falling back everywhere else.
+ */
+function previewStack(name) {
+  const clean = String(name || '').replace(/['"\\{};<>]/g, '').trim();
+  return (clean ? `'${clean}', ` : '') + "'Vazirmatn FH', Vazirmatn, sans-serif";
+}
+
+/* The sample needs the bundled font; the popup is not a page the content script styles. */
+function loadBundledFont() {
+  try {
+    const url = api.runtime.getURL('fonts/Vazirmatn.woff2');
+    const style = document.createElement('style');
+    style.textContent = `@font-face{font-family:'Vazirmatn FH';src:url('${url}') format('woff2');font-weight:100 900;font-display:swap}`;
+    document.head.appendChild(style);
+  } catch (error) {
+    /* no runtime (harness) — the sample still shows the fallback */
+  }
+}
+
 function normalizeState(raw) {
   if (!raw || typeof raw !== 'object') {
     return { mode: 'per-site', fontFamily: '', defaults: { ...DEFAULT_DEFAULTS }, sites: {} };
@@ -116,6 +138,7 @@ function render() {
     fontInput.value = state.fontFamily;
   }
   fontInput.disabled = !resolved.enabled;
+  el('font-preview').style.fontFamily = previewStack(state.fontFamily);
 
   for (const id of ['opt-font', 'opt-rtl', 'opt-fields', 'opt-text']) {
     el(id).disabled = !resolved.enabled;
@@ -215,6 +238,7 @@ async function init() {
   }
 
   state = await readState();
+  loadBundledFont();
   render();
   wireEvents();
 }

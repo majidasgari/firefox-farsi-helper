@@ -111,6 +111,21 @@ input[type='radio'] {
   color: var(--muted);
 }
 
+/* Live sample: it uses exactly the stack the page will get, so a font that has no
+   Persian glyphs shows up here as "still the fallback" instead of as a silent miss. */
+.font-preview {
+  margin-inline-start: 23px;
+  padding: 5px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .divider {
   border: none;
   border-top: 1px solid var(--border);
