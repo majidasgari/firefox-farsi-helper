@@ -208,6 +208,10 @@ def main() -> int:
     detail = {}
     url = None
     for attempt in range(60):
+        # A JWT lives 300 s; a slow signature outlives one token, and an expired
+        # token reads as `401 Signature has expired` — which looked like a failure
+        # while AMO was still happily queuing the version.
+        token = make_jwt(issuer, secret)
         status, detail = request(
             token, 'GET',
             f'{API}/addons/addon/{urllib.parse.quote(addon_id, safe="")}'
@@ -228,8 +232,8 @@ def main() -> int:
               f'{candidate.get("url", "").rsplit("/", 1)[-1]})')
         time.sleep(10)
     if not url:
-        sys.exit('AMO never produced a signed file for this version — '
-                 'check the version on addons.mozilla.org')
+        sys.exit(f'AMO still has {version} at `unreviewed` after ~10 min — the version is queued, '
+                 'not failed: re-run with --fetch-only later to download the signed file')
     print(f'>> signed: status={file_info.get("status")} size={file_info.get("size")} url={url}')
 
     out_dir = REPO / 'dist/signed'
